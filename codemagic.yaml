@@ -1,0 +1,53 @@
+# Codemagic build for the iOS Photos style Immich app (unsigned IPA).
+# The IPA is signed on install with SideStore using your own Apple ID.
+workflows:
+  ios-photos-style-ipa:
+    name: iOS Photos style IPA (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+    scripts:
+      - name: Use a separate bundle id so it can sit beside the official app
+        script: |
+          cat > mobile/ios/Signing.local.xcconfig <<'EOC'
+          IMMICH_TEAM_ID =
+          IMMICH_BUNDLE_ID_PROD = app.iosphotosstyle.immich
+          IMMICH_BUNDLE_ID_DEV = app.iosphotosstyle.immichdev
+          IMMICH_GROUP_ID = group.app.iosphotosstyle.immich
+          EOC
+      - name: Install mise and the project's tools
+        script: |
+          curl -fsSL https://mise.run | sh
+          export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+          echo "PATH=$PATH" >> $CM_ENV
+          cd mobile
+          mise trust --all
+          mise install
+      - name: Install dependencies
+        script: |
+          cd mobile/ios && bundle install && cd ../..
+          mise //mobile:install:ci
+      - name: Codegen
+        script: mise //mobile:codegen
+      - name: Build without signing
+        script: |
+          cd mobile
+          flutter build ios --release --no-codesign
+      - name: Package IPAs
+        script: |
+          cd mobile
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry Immich-iOS-Photos-style.ipa Payload
+          rm -rf Payload/Runner.app/PlugIns
+          zip -qry Immich-iOS-Photos-style-no-extensions.ipa Payload
+    artifacts:
+      - mobile/build/ipa/*.ipa
