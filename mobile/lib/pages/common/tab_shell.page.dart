@@ -16,6 +16,7 @@ import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.da
 import 'package:immich_mobile/providers/search/search_input_focus.provider.dart';
 import 'package:immich_mobile/providers/tab.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_mobile/theme/ios_photos_style.dart';
 
 @RoutePage()
 class TabShellPage extends ConsumerStatefulWidget {
@@ -33,7 +34,7 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
 
     final navigationDestinations = [
       NavigationDestination(
-        label: context.t.photos,
+        label: context.t.library$,
         icon: const Icon(Icons.photo_library_outlined),
         selectedIcon: Icon(Icons.photo_library, color: context.primaryColor),
       ),
@@ -50,7 +51,7 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
         enabled: !isReadonlyModeEnabled,
       ),
       NavigationDestination(
-        label: context.t.library$,
+        label: iosCollectionsLabel(context),
         icon: const Icon(Icons.space_dashboard_outlined),
         selectedIcon: Icon(Icons.space_dashboard_rounded, color: context.primaryColor),
         enabled: !isReadonlyModeEnabled,
@@ -78,8 +79,11 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
 
     return AutoTabsRouter(
       routes: const [MainTimelineRoute(), SearchRoute(), AlbumsRoute(), LibraryRoute()],
-      duration: const Duration(milliseconds: 600),
-      transitionBuilder: (context, child, animation) => FadeTransition(opacity: animation, child: child),
+      duration: const Duration(milliseconds: 220),
+      transitionBuilder: (context, child, animation) => FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: IosPhotosStyle.smoothCurve),
+        child: child,
+      ),
       builder: (context, child) {
         final tabsRouter = AutoTabsRouter.of(context);
         return PopScope(
@@ -87,6 +91,8 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
           onPopInvokedWithResult: (didPop, _) => !didPop ? tabsRouter.setActiveIndex(0) : null,
           child: Scaffold(
             resizeToAvoidBottomInset: false,
+            // Let photos scroll underneath the floating glass tab bar.
+            extendBody: true,
             body: isScreenLandscape
                 ? Row(
                     children: [
@@ -173,10 +179,147 @@ class _BottomNavigationBarState extends ConsumerState<_BottomNavigationBar> {
       return const SizedBox.shrink();
     }
 
-    return NavigationBar(
-      selectedIndex: widget.tabsRouter.activeIndex,
-      onDestinationSelected: (index) => _onNavigationSelected(widget.tabsRouter, index, ref),
-      destinations: widget.destinations,
+    final destinations = widget.destinations.cast<NavigationDestination>();
+    final activeIndex = widget.tabsRouter.activeIndex;
+    void select(int index) => _onNavigationSelected(widget.tabsRouter, index, ref);
+
+    // iOS Photos layout: the main sections sit in one floating glass pill,
+    // and Search is a separate round glass button on the right.
+    final pillIndexes = [kPhotoTabIndex, kAlbumTabIndex, kLibraryTabIndex];
+    final search = destinations[kSearchTabIndex];
+
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+        child: SizedBox(
+          height: IosPhotosStyle.tabBarHeight,
+          child: Row(
+            children: [
+              Expanded(
+                child: _GlassTabPill(
+                  activeIndex: pillIndexes.indexOf(activeIndex),
+                  items: [for (final i in pillIndexes) destinations[i]],
+                  onSelected: (position) => select(pillIndexes[position]),
+                ),
+              ),
+              const SizedBox(width: 12),
+              PressScale(
+                onTap: search.enabled ? () => select(kSearchTabIndex) : null,
+                child: GlassSurface(
+                  child: SizedBox.square(
+                    dimension: IosPhotosStyle.tabBarHeight,
+                    child: Semantics(
+                      button: true,
+                      selected: activeIndex == kSearchTabIndex,
+                      label: search.label,
+                      child: Icon(
+                        Icons.search_rounded,
+                        size: 28,
+                        color: activeIndex == kSearchTabIndex ? context.primaryColor : context.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassTabPill extends StatelessWidget {
+  final int activeIndex;
+  final List<NavigationDestination> items;
+  final ValueChanged<int> onSelected;
+
+  const _GlassTabPill({required this.activeIndex, required this.items, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    final selectionColor = context.isDarkTheme
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.07);
+
+    return GlassSurface(
+      padding: const EdgeInsets.all(4),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final itemWidth = constraints.maxWidth / items.length;
+          return Stack(
+            children: [
+              // The highlight slides between tabs with a soft spring.
+              if (activeIndex >= 0)
+                AnimatedPositioned(
+                  duration: IosPhotosStyle.springDuration,
+                  curve: Curves.easeOutBack,
+                  left: itemWidth * activeIndex,
+                  top: 0,
+                  bottom: 0,
+                  width: itemWidth,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: selectionColor, borderRadius: BorderRadius.circular(100)),
+                  ),
+                ),
+              Row(
+                children: [
+                  for (var i = 0; i < items.length; i++)
+                    Expanded(
+                      child: _GlassTabItem(
+                        destination: items[i],
+                        selected: i == activeIndex,
+                        onTap: items[i].enabled ? () => onSelected(i) : null,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _GlassTabItem extends StatelessWidget {
+  final NavigationDestination destination;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _GlassTabItem({required this.destination, required this.selected, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? context.primaryColor : context.colorScheme.onSurface;
+    final icon = selected ? (destination.selectedIcon ?? destination.icon) : destination.icon;
+
+    return PressScale(
+      onTap: onTap,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: destination.label,
+        excludeSemantics: true,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconTheme.merge(
+              data: IconThemeData(color: color, size: 24),
+              child: icon,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              destination.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: color, letterSpacing: 0.1),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

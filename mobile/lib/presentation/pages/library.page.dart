@@ -16,6 +16,7 @@ import 'package:immich_mobile/providers/infrastructure/user.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_mobile/theme/ios_photos_style.dart';
 import 'package:immich_mobile/utils/image_url_builder.dart';
 import 'package:immich_mobile/widgets/common/immich_sliver_app_bar.dart';
 import 'package:immich_mobile/widgets/map/map_thumbnail.dart';
@@ -30,7 +31,13 @@ class LibraryPage extends StatelessWidget {
     return const Scaffold(
       body: CustomScrollView(
         slivers: [
-          ImmichSliverAppBar(snap: false, floating: false, pinned: true, showUploadButton: false),
+          ImmichSliverAppBar(
+            snap: false,
+            floating: false,
+            pinned: true,
+            showUploadButton: false,
+            title: _CollectionsTitle(),
+          ),
           _ActionButtonGrid(),
           _CollectionCards(),
           _QuickAccessButtonList(),
@@ -507,4 +514,11 @@ class _QuickAccessButtonList extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _CollectionsTitle extends StatelessWidget {
+  const _CollectionsTitle();
+
+  @override
+  Widget build(BuildContext context) => Text(iosCollectionsLabel(context));
 }

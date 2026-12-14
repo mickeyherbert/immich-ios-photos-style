@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
@@ -18,6 +18,7 @@ import 'package:immich_mobile/providers/sync_status.provider.dart';
 import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_mobile/theme/ios_photos_style.dart';
 import 'package:immich_mobile/widgets/asset_viewer/cast_dialog.dart';
 import 'package:immich_mobile/widgets/common/app_bar_dialog/app_bar_dialog.dart';
 import 'package:immich_mobile/widgets/common/user_circle_avatar.dart';
@@ -53,49 +54,81 @@ class ImmichSliverAppBar extends ConsumerWidget {
       sliver: SliverAnimatedOpacity(
         duration: Durations.medium1,
         opacity: isMultiSelectEnabled ? 0 : 1,
+        // iOS Photos style: a translucent, blurred bar with a large bold
+        // title on the left and the buttons grouped in a glass capsule.
         sliver: SliverAppBar(
-          backgroundColor: context.colorScheme.surface,
-          surfaceTintColor: context.colorScheme.surfaceTint,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
           elevation: 0,
-          scrolledUnderElevation: 1.0,
+          scrolledUnderElevation: 0,
           floating: floating,
           pinned: pinned,
           snap: snap,
           expandedHeight: expandedHeight,
-          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(5))),
+          toolbarHeight: kToolbarHeight + 4,
           automaticallyImplyLeading: false,
           centerTitle: false,
-          title: title ?? const _ImmichLogoWithText(),
+          titleSpacing: 20,
+          flexibleSpace: ClipRect(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      context.colorScheme.surface.withValues(alpha: 0.92),
+                      context.colorScheme.surface.withValues(alpha: 0.72),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          title: DefaultTextStyle.merge(
+            style: TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
+              color: context.colorScheme.onSurface,
+            ),
+            child: title ?? Text(context.t.library$),
+          ),
           actions: [
             const _SyncStatusIndicator(),
-            if (isCasting && !isReadonlyModeEnabled)
-              IconButton(
-                onPressed: () => showDialog(context: context, builder: (context) => const CastDialog()),
-                icon: Icon(isCasting ? Icons.cast_connected_rounded : Icons.cast_rounded),
+            Center(
+              child: GlassSurface(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: IconButtonTheme(
+                  data: IconButtonThemeData(
+                    style: IconButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: context.colorScheme.onSurface,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isCasting && !isReadonlyModeEnabled)
+                        IconButton(
+                          onPressed: () => showDialog(context: context, builder: (context) => const CastDialog()),
+                          icon: Icon(isCasting ? Icons.cast_connected_rounded : Icons.cast_rounded),
+                        ),
+                      ...?actions,
+                      if (showUploadButton && !isReadonlyModeEnabled) const _BackupIndicator(),
+                      const _ProfileIndicator(),
+                    ],
+                  ),
+                ),
               ),
-            ...?actions,
-            if (showUploadButton && !isReadonlyModeEnabled) const _BackupIndicator(),
-            const _ProfileIndicator(),
-            const SizedBox(width: 8),
+            ),
+            const SizedBox(width: 16),
           ],
         ),
       ),
     );
   }
-}
-
-class _ImmichLogoWithText extends StatelessWidget {
-  const _ImmichLogoWithText();
-
-  @override
-  Widget build(BuildContext context) => AnimatedOpacity(
-    opacity: IconTheme.of(context).opacity ?? 1,
-    duration: kThemeChangeDuration,
-    child: SvgPicture.asset(
-      context.isDarkTheme ? 'assets/immich-logo-inline-dark.svg' : 'assets/immich-logo-inline-light.svg',
-      height: 40,
-    ),
-  );
 }
 
 class _ProfileIndicator extends ConsumerWidget {
@@ -157,7 +190,7 @@ class _ProfileIndicator extends ConsumerWidget {
                 child: AbsorbPointer(
                   child: Builder(
                     builder: (context) => UserCircleAvatar(
-                      size: 34,
+                      size: 30,
                       user: user,
                       opacity: IconTheme.of(context).opacity ?? 1,
                       hasBorder: true,
@@ -195,7 +228,7 @@ class _BackupIndicator extends ConsumerWidget {
         alignment: Alignment.bottomRight,
         isLabelVisible: indicatorIcon != null,
         offset: const Offset(-2, -12),
-        child: Icon(Icons.backup_rounded, size: _kBadgeWidgetSize, color: context.primaryColor),
+        child: Icon(Icons.cloud_upload_outlined, size: 24, color: context.colorScheme.onSurface),
       ),
     );
   }

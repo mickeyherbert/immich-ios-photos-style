@@ -51,7 +51,7 @@ class TimelineHeader extends HookWidget {
     final isDayHeader = header == HeaderType.day || header == HeaderType.monthAndDay;
 
     return Padding(
-      padding: EdgeInsets.only(top: isMonthHeader ? 8.0 : 0.0, left: 12.0, right: 12.0),
+      padding: EdgeInsets.only(top: isMonthHeader ? 8.0 : 0.0, left: 16.0, right: 8.0),
       child: SizedBox(
         height: height,
         child: Column(
@@ -63,7 +63,11 @@ class TimelineHeader extends HookWidget {
                 children: [
                   Text(
                     toBeginningOfSentenceCase(_formatMonth(date)),
-                    style: context.textTheme.labelLarge?.copyWith(fontSize: 24),
+                    style: context.textTheme.labelLarge?.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.35,
+                    ),
                   ),
                   const Spacer(),
                   if (header != HeaderType.monthAndDay) _BulkSelectIconButton(bucket: bucket, assetOffset: assetOffset),
@@ -74,7 +78,11 @@ class TimelineHeader extends HookWidget {
                 children: [
                   Text(
                     toBeginningOfSentenceCase(_formatDay(date)),
-                    style: context.textTheme.labelLarge?.copyWith(fontSize: 15),
+                    style: context.textTheme.labelLarge?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: context.colorScheme.onSurfaceSecondary,
+                    ),
                   ),
                   const Spacer(),
                   _BulkSelectIconButton(bucket: bucket, assetOffset: assetOffset),

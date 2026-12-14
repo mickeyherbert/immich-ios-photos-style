@@ -1,6 +1,6 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import 'package:immich_mobile/constants/locales.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
 
 class ImmichTheme {
@@ -21,9 +21,23 @@ ThemeData getThemeData({required ColorScheme colorScheme, required Locale locale
     hintColor: colorScheme.onSurfaceSecondary,
     focusColor: colorScheme.primary,
     scaffoldBackgroundColor: colorScheme.surface,
-    splashColor: colorScheme.primary.withValues(alpha: 0.1),
-    highlightColor: colorScheme.primary.withValues(alpha: 0.1),
-    bottomSheetTheme: BottomSheetThemeData(backgroundColor: colorScheme.surfaceContainer),
+    // iOS has no ink ripple: taps dim or scale the control instead.
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: colorScheme.onSurface.withValues(alpha: 0.06),
+    // Slide-in pages with the edge swipe back gesture on every platform.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      },
+    ),
+    cupertinoOverrideTheme: CupertinoThemeData(primaryColor: colorScheme.primary, brightness: colorScheme.brightness),
+    dividerTheme: DividerThemeData(color: colorScheme.outlineVariant, thickness: 0.5, space: 0.5),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: colorScheme.surfaceContainer,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    ),
     fontFamily: _getFontFamilyFromLocale(locale),
     snackBarTheme: SnackBarThemeData(
       contentTextStyle: TextStyle(
@@ -35,10 +49,11 @@ ThemeData getThemeData({required ColorScheme colorScheme, required Locale locale
     ),
     appBarTheme: AppBarTheme(
       titleTextStyle: TextStyle(
-        color: colorScheme.primary,
+        color: colorScheme.onSurface,
         fontFamily: _getFontFamilyFromLocale(locale),
         fontWeight: FontWeight.w600,
-        fontSize: 18,
+        fontSize: 17,
+        letterSpacing: -0.4,
       ),
       backgroundColor: colorScheme.surface,
       foregroundColor: colorScheme.primary,
@@ -47,17 +62,23 @@ ThemeData getThemeData({required ColorScheme colorScheme, required Locale locale
       centerTitle: true,
     ),
     textTheme: const TextTheme(
-      displayLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-      displayMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-      displaySmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-      titleSmall: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w600),
-      titleMedium: TextStyle(fontSize: 18.0, fontWeight: FontWeight.w600),
-      titleLarge: TextStyle(fontSize: 26.0, fontWeight: FontWeight.w600),
+      // Sizes follow the iOS text styles (Headline 17, Title 2 22, Large Title 34).
+      displayLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.4),
+      displayMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2),
+      displaySmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      titleSmall: TextStyle(fontSize: 17.0, fontWeight: FontWeight.w600, letterSpacing: -0.4),
+      titleMedium: TextStyle(fontSize: 20.0, fontWeight: FontWeight.w600, letterSpacing: -0.4),
+      titleLarge: TextStyle(fontSize: 28.0, fontWeight: FontWeight.w700, letterSpacing: 0.3),
+      bodyLarge: TextStyle(fontSize: 17.0, letterSpacing: -0.4),
+      bodyMedium: TextStyle(fontSize: 15.0, letterSpacing: -0.2),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: colorScheme.primary,
         foregroundColor: isDark ? Colors.black87 : Colors.white,
+        elevation: 0,
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       ),
     ),
     chipTheme: const ChipThemeData(side: BorderSide.none),
@@ -67,8 +88,10 @@ ThemeData getThemeData({required ColorScheme colorScheme, required Locale locale
       year2023: false,
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(type: BottomNavigationBarType.fixed),
-    popupMenuTheme: const PopupMenuThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
+    popupMenuTheme: PopupMenuThemeData(
+      color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF7F7F7),
+      elevation: 8,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: isDark ? colorScheme.surfaceContainer : colorScheme.surface,
@@ -105,7 +128,18 @@ ThemeData getThemeData({required ColorScheme colorScheme, required Locale locale
         hintStyle: const TextStyle(fontSize: 14.0, fontWeight: FontWeight.normal),
       ),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: colorScheme.surfaceContainer),
+    dialogTheme: DialogThemeData(
+      backgroundColor: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+    ),
+    listTileTheme: ListTileThemeData(iconColor: colorScheme.primary),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? const Color(0xFF34C759) : colorScheme.surfaceContainerHigh,
+      ),
+      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       // ignore: deprecated_member_use
       year2023: false,
@@ -152,10 +186,7 @@ ImmichTheme decolorizeSurfaces({required ImmichTheme theme}) {
   );
 }
 
-String? _getFontFamilyFromLocale(Locale locale) {
-  if (localesNotSupportedByAppFont.contains(locale)) {
-    // Let Flutter use the default font
-    return null;
-  }
-  return 'GoogleSans';
-}
+// iOS Photos style: always use the platform's system font, which is San
+// Francisco on iPhone, instead of the bundled app font.
+// ignore: avoid-unused-parameters
+String? _getFontFamilyFromLocale(Locale locale) => null;

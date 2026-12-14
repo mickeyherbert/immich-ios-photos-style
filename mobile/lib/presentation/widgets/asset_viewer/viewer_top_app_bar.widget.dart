@@ -17,6 +17,7 @@ import 'package:immich_mobile/providers/infrastructure/current_album.provider.da
 import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.dart';
 import 'package:immich_mobile/providers/routes.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_mobile/theme/ios_photos_style.dart';
 import 'package:immich_mobile/utils/timezone.dart';
 import 'package:immich_ui/immich_ui.dart';
 
@@ -84,8 +85,8 @@ class ViewerTopAppBar extends ConsumerWidget implements PreferredSizeWidget {
                         : const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Colors.black45, Colors.black12, Colors.transparent],
-                            stops: [0.0, 0.7, 1.0],
+                            colors: [Colors.black26, Colors.transparent],
+                            stops: [0.0, 1.0],
                           ),
                   ),
                 ),
@@ -102,11 +103,19 @@ class ViewerTopAppBar extends ConsumerWidget implements PreferredSizeWidget {
                     leading: const _AppBarBackButton(),
                     middle: showingDetails ? null : _AssetInfoTitle(asset: asset),
                     trailing: !showingDetails && !isReadonlyModeEnabled
-                        ? ImmichColorOverride(
-                            color: Colors.white,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: isInLockedView ? lockedViewActions : actions,
+                        ? Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            // iOS Photos style: the actions sit in a dark glass capsule.
+                            child: GlassSurface(
+                              forceDark: true,
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              child: ImmichColorOverride(
+                                color: Colors.white,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: isInLockedView ? lockedViewActions : actions,
+                                ),
+                              ),
                             ),
                           )
                         : null,
@@ -130,6 +139,18 @@ class _AppBarBackButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final showingDetails = ref.watch(assetViewerProvider.select((state) => state.showingDetails));
+    if (!showingDetails) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: GlassCircleButton(
+          forceDark: true,
+          size: 44,
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: context.maybePop,
+          child: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: Colors.white),
+        ),
+      );
+    }
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
         backgroundColor: showingDetails ? context.colorScheme.surface : Colors.transparent,

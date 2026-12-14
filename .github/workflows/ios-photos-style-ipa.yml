@@ -1,0 +1,78 @@
+name: Build iOS Photos style app (unsigned IPA)
+
+# Builds the restyled Immich iPhone app without code signing. The IPA is then
+# signed on install with the user's own Apple ID (Sideloadly, AltStore or SideStore).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/ios-photos-style-ipa.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-ipa:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Use a separate bundle id so it can sit beside the official app
+        working-directory: ./mobile/ios
+        run: |
+          cat > Signing.local.xcconfig <<'EOF'
+          IMMICH_TEAM_ID =
+          IMMICH_BUNDLE_ID_PROD = app.iosphotosstyle.immich
+          IMMICH_BUNDLE_ID_DEV = app.iosphotosstyle.immichdev
+          IMMICH_GROUP_ID = group.app.iosphotosstyle.immich
+          EOF
+
+      - name: Setup Mise
+        uses: jdx/mise-action@v2
+        with:
+          working_directory: ./mobile
+          github_token: ${{ github.token }}
+
+      - name: Install Ruby gems
+        working-directory: ./mobile/ios
+        run: bundle install
+
+      - name: Install dependencies
+        run: mise //mobile:install:ci
+
+      - name: Perform codegen
+        run: mise //mobile:codegen
+
+      - name: Build the app without signing
+        working-directory: ./mobile
+        run: flutter build ios --release --no-codesign
+
+      - name: Package the IPA
+        working-directory: ./mobile
+        run: |
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qry Immich-iOS-Photos-style.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Immich-iOS-Photos-style-ipa
+          path: mobile/build/ipa/Immich-iOS-Photos-style.ipa
+          retention-days: 30
