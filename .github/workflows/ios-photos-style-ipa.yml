@@ -3,13 +3,10 @@ name: Build iOS Photos style app (unsigned IPA)
 # Builds the restyled Immich iPhone app without code signing. The IPA is then
 # signed on install with the user's own Apple ID (Sideloadly, AltStore or SideStore).
 
+# Builds run on Codemagic (codemagic.yaml): GitHub's Mac runners are not
+# available to this account. Kept for manual runs only.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'mobile/**'
-      - '.github/workflows/ios-photos-style-ipa.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
