@@ -69,10 +69,16 @@ jobs:
           rm -rf build/ipa && mkdir -p build/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
           cd build/ipa && zip -qry Immich-iOS-Photos-style.ipa Payload
+          # A second copy without the share and widget extensions, for free
+          # Apple IDs, which can only sign a few app IDs a week.
+          rm -rf Payload/Runner.app/PlugIns
+          zip -qry Immich-iOS-Photos-style-no-extensions.ipa Payload
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: Immich-iOS-Photos-style-ipa
-          path: mobile/build/ipa/Immich-iOS-Photos-style.ipa
+          path: |
+            mobile/build/ipa/Immich-iOS-Photos-style.ipa
+            mobile/build/ipa/Immich-iOS-Photos-style-no-extensions.ipa
           retention-days: 30
