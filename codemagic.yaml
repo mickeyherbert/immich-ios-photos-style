@@ -38,16 +38,27 @@ workflows:
         script: mise //mobile:codegen
       - name: Build without signing
         script: |
+          set -euo pipefail
           cd mobile
           flutter build ios --release --no-codesign
       - name: Package IPAs
         script: |
+          set -euo pipefail
           cd mobile
+          # The release app is named Immich.app (PRODUCT_NAME), not Runner.app.
+          APP=$(find build/ios/iphoneos -maxdepth 1 -name '*.app' -type d | head -n 1)
+          test -n "$APP" || { echo "No .app found in build/ios/iphoneos"; ls -la build/ios/iphoneos || true; exit 1; }
+          echo "Packaging $APP"
           rm -rf build/ipa && mkdir -p build/ipa/Payload
-          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cp -R "$APP" build/ipa/Payload/
           cd build/ipa
           zip -qry Immich-iOS-Photos-style.ipa Payload
-          rm -rf Payload/Runner.app/PlugIns
+          rm -rf Payload/*.app/PlugIns
           zip -qry Immich-iOS-Photos-style-no-extensions.ipa Payload
+          # Fail the build if either IPA is missing the app.
+          for f in *.ipa; do
+            unzip -l "$f" | grep -qE 'Payload/[^/]+\.app/Info\.plist' || { echo "$f has no app inside"; exit 1; }
+            echo "$f OK ($(du -h "$f" | cut -f1))"
+          done
     artifacts:
       - mobile/build/ipa/*.ipa
