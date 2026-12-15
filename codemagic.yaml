@@ -57,7 +57,11 @@ workflows:
           zip -qry Immich-iOS-Photos-style-no-extensions.ipa Payload
           # Fail the build if either IPA is missing the app.
           for f in *.ipa; do
-            unzip -l "$f" | grep -qE 'Payload/[^/]+\.app/Info\.plist' || { echo "$f has no app inside"; exit 1; }
+            # Read the whole listing first: grep -q would exit early, and with
+            # pipefail the cut-off unzip made a good IPA look empty.
+            if ! unzip -l "$f" | grep -E 'Payload/[^/]+\.app/Info\.plist' > /dev/null; then
+              echo "$f has no app inside"; exit 1
+            fi
             echo "$f OK ($(du -h "$f" | cut -f1))"
           done
     artifacts:
