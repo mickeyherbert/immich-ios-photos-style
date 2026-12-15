@@ -87,7 +87,8 @@ AND NOT EXISTS (
     WHERE laa.asset_id = lae.id AND la.backup_selection = 2 -- excluded
 )
 AND lae.group_date IS NOT NULL
-ORDER BY group_date DESC, created_at DESC
+-- iOS Photos style: oldest at the top, newest at the bottom.
+ORDER BY group_date ASC, created_at ASC
 LIMIT $limit;
 
 mergedBucket(:group_by AS INTEGER):
@@ -138,4 +139,4 @@ FROM
 	AND lae.group_date IS NOT NULL
 )
 GROUP BY bucket_date
-ORDER BY bucket_date DESC;
+ORDER BY bucket_date ASC;

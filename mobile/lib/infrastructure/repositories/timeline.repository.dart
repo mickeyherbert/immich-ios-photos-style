@@ -44,10 +44,13 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
       throw UnsupportedError("$groupBy is not supported for watchMainBucket");
     }
 
-    return _db.mergedAssetDrift.mergedBucket(userIds: userIds, groupBy: groupBy.index).map((row) {
-      final date = row.bucketDate!.truncateDate(groupBy);
-      return TimeBucket(date: date, assetCount: row.assetCount);
-    }).watch();
+    // iOS Photos style: the main timeline is one continuous grid without date
+    // sections, so all assets go into a single bucket.
+    return _db.mergedAssetDrift
+        .mergedBucket(userIds: userIds, groupBy: GroupAssetsBy.month.index)
+        .map((row) => row.assetCount)
+        .watch()
+        .map((counts) => _generateBuckets(counts.fold(0, (sum, count) => sum + count)));
   }
 
   Future<List<BaseAsset>> _getMainBucketAssets(List<String> userIds, {required int offset, required int count}) {

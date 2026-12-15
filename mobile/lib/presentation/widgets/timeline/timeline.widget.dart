@@ -45,12 +45,18 @@ class Timeline extends ConsumerWidget {
     this.readOnly = false,
     this.persistentBottomBar = false,
     this.loadingWidget,
+    this.startAtNewest = false,
   });
 
   final Widget? topSliverWidget;
   final double? topSliverWidgetHeight;
   final Widget? bottomSliverWidget;
   final bool showStorageIndicator;
+
+  /// For timelines ordered oldest first: open scrolled to the newest assets at
+  /// the bottom, stay there as new assets arrive, and scroll back down there
+  /// when the tab is tapped again (like iOS Photos).
+  final bool startAtNewest;
   final Widget? appBar;
   final Widget? bottomSheet;
   final bool withStack;
@@ -93,6 +99,7 @@ class Timeline extends ConsumerWidget {
             snapToMonth: snapToMonth,
             maxWidth: constraints.maxWidth,
             loadingWidget: loadingWidget,
+            startAtNewest: startAtNewest,
           ),
         );
       },
@@ -123,7 +130,10 @@ class _SliverTimeline extends ConsumerStatefulWidget {
     this.snapToMonth = true,
     this.maxWidth,
     this.loadingWidget,
+    this.startAtNewest = false,
   });
+
+  final bool startAtNewest;
 
   final Widget? topSliverWidget;
   final double? topSliverWidgetHeight;
@@ -146,6 +156,9 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
 
   int? _restoreAssetIndex;
 
+  /// Set until the first jump to the newest assets has happened.
+  late bool _pendingJumpToNewest = widget.startAtNewest;
+
   final Debouncer _fastScrollDebouncer = Debouncer(interval: const Duration(milliseconds: 100));
 
   @override
@@ -156,6 +169,53 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
     _eventSubscription = EventStream.shared.listen(_onEvent);
 
     ref.listenManual(multiSelectProvider.select((s) => s.isEnabled), _onMultiSelectionToggled);
+    if (widget.startAtNewest) {
+      ref.listenManual(timelineSegmentProvider, (_, __) => _stayAtNewestIfThere());
+    }
+  }
+
+  bool _isAtNewest() {
+    if (!_scrollController.hasClients) {
+      return false;
+    }
+    final position = _scrollController.position;
+    return position.maxScrollExtent - position.pixels < 48;
+  }
+
+  // When new photos arrive while the newest ones are on screen, keep showing the newest.
+  void _stayAtNewestIfThere() {
+    if (_pendingJumpToNewest || !_isAtNewest()) {
+      return;
+    }
+    _jumpToNewest();
+  }
+
+  void _jumpToNewest() {
+    // The scroll extent is only final once the new segments are laid out, so
+    // jump after this frame and once more after the next one.
+    void jump() {
+      if (mounted && _scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      jump();
+      WidgetsBinding.instance.addPostFrameCallback((_) => jump());
+    });
+  }
+
+  void _scrollToNewest() {
+    if (!_scrollController.hasClients) {
+      return;
+    }
+    unawaited(
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeInOut,
+      ),
+    );
   }
 
   @override
@@ -192,7 +252,8 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
   void _onEvent(Event event) {
     switch (event) {
       case ScrollToTopEvent():
-        _scrollToTop();
+        // Tapping the Library tab again goes to the newest photos, as in iOS Photos.
+        widget.startAtNewest ? _scrollToNewest() : _scrollToTop();
       case final ScrollToDateEvent scrollToDateEvent:
         _scrollToDate(scrollToDateEvent.date);
       case TimelineReloadEvent():
@@ -357,6 +418,10 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
             body: asyncSegments.widgetWhen(
               onLoading: widget.loadingWidget != null ? () => widget.loadingWidget! : null,
               onData: (segments) {
+                if (_pendingJumpToNewest && segments.isNotEmpty) {
+                  _pendingJumpToNewest = false;
+                  _jumpToNewest();
+                }
                 final childCount = (segments.lastOrNull?.lastIndex ?? -1) + 1;
                 final double appBarExpandedHeight = widget.appBar != null && widget.appBar is MesmerizingSliverAppBar
                     ? 200
