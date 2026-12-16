@@ -7,6 +7,12 @@ let SERVER_URLS_KEY = "immich.server_urls"
 let APP_GROUP = Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as! String
 let COOKIE_EXPIRY_DAYS: TimeInterval = 400
 
+/// Sideloaded builds signed with a free Apple ID often lose the App Group
+/// entitlement. Its cookie store and defaults then don't persist, which logged
+/// the user out on every launch. Fall back to the app's own storage instead.
+let APP_GROUP_AVAILABLE =
+  FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: APP_GROUP) != nil
+
 enum AuthCookie: CaseIterable {
   case accessToken, isAuthenticated, authType
 
@@ -29,7 +35,8 @@ enum AuthCookie: CaseIterable {
 }
 
 extension UserDefaults {
-  static let group = UserDefaults(suiteName: APP_GROUP)!
+  static let group: UserDefaults =
+    (APP_GROUP_AVAILABLE ? UserDefaults(suiteName: APP_GROUP) : nil) ?? .standard
 }
 
 /// Manages a shared URLSession with SSL configuration support.
@@ -55,7 +62,10 @@ class URLSessionManager: NSObject {
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
     return "immich-ios/\(version)"
   }()
-  static let cookieStorage = HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier: APP_GROUP)
+  static let cookieStorage =
+    APP_GROUP_AVAILABLE
+    ? HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier: APP_GROUP)
+    : HTTPCookieStorage.shared
   private static var serverUrls: [String] = []
   private static var isSyncing = false
 
